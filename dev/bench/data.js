@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795625238818,
+  "lastUpdate": 1796330772421,
   "repoUrl": "https://github.com/NatLabRockies/floris",
   "entries": {
     "Python Benchmark with pytest-benchmark": [
@@ -6242,6 +6242,72 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.0001901836539471162",
             "extra": "mean: 3.935757092209147 msec\nrounds: 141"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "xlc.xiong@gmail.com",
+            "name": "maoji-y",
+            "username": "maoji-y"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f34248f46dafdcc3b5523df92b6ef214f1300c8b",
+          "message": "Explain why FLORIS cannot run without wind conditions (#1219)\n\n* Explain why FLORIS cannot run without wind conditions\n\n* Keep the zero-wind validation in the core initializer\n\n---------\n\nCo-authored-by: maoji-y <255648417+maoji-y@users.noreply.github.com>",
+          "timestamp": "2026-12-03T13:23:56-07:00",
+          "tree_id": "05d7857f7784ee3d80e759b08eddf860fcd9fae0",
+          "url": "https://github.com/NatLabRockies/floris/commit/f34248f46dafdcc3b5523df92b6ef214f1300c8b"
+        },
+        "date": 1796330770361,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/bench.py::test_timing_small_farm_set",
+            "value": 79.88885198898328,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00025003187456712093",
+            "extra": "mean: 12.517391038963742 msec\nrounds: 77"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_small_farm_run",
+            "value": 110.4708625918424,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0003632021397880225",
+            "extra": "mean: 9.052160692314933 msec\nrounds: 52"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_large_farm_set",
+            "value": 47.42320263910553,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0013540552824070611",
+            "extra": "mean: 21.086724311094763 msec\nrounds: 45"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_large_farm_run",
+            "value": 0.5216569858077826,
+            "unit": "iter/sec",
+            "range": "stddev: 0.03625264086960289",
+            "extra": "mean: 1.9169684816000427 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_het_set",
+            "value": 69.11869252202284,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0016521651618745933",
+            "extra": "mean: 14.467866267600137 msec\nrounds: 71"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_het_run",
+            "value": 257.90115904833806,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00014590057515340417",
+            "extra": "mean: 3.8774544623607965 msec\nrounds: 186"
           }
         ]
       }

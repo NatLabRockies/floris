@@ -1129,6 +1129,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">initialize_domain</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize solution space prior to wake calculations"""</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">flow_field</span><span class="o">.</span><span class="n">n_findex</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="s2">"No wind conditions to simulate. Provide at least one wind condition."</span>
+            <span class="p">)</span>
+
         <span class="c1"># Initialize field quantities; doing this immediately prior to doing</span>
         <span class="c1"># the calculation step allows for manipulating inputs in a script</span>
         <span class="c1"># without changing the data structures</span>

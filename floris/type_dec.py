@@ -60,8 +60,8 @@ def floris_numeric_dict_converter(data: dict) -> dict:
     """
     For the given dictionary, convert all the values to a numeric type. If a value is a scalar, it
     will be converted to a float. If a value is an iterable, it will be converted to a Numpy
-    array and cast to `floris_float_type`. If a value is not a numeric type, a TypeError will be
-    raised.
+    array and cast to `floris_float_type`. If a value is a dictionary, it is converted recursively
+    using the same rules. If a value is not a numeric type, a TypeError will be raised.
 
     Args:
         data (dict): Dictionary of data to be converted to a numeric type.
@@ -71,6 +71,9 @@ def floris_numeric_dict_converter(data: dict) -> dict:
     """
     converted_dict = copy.deepcopy(data)  # deepcopy -> data is a container and passed by reference
     for k, v in data.items():
+        if isinstance(v, dict):
+            converted_dict[k] = floris_numeric_dict_converter(v)
+            continue
         try:
             iter(v)
         except TypeError:

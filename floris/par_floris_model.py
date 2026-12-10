@@ -67,6 +67,12 @@ class ParFlorisModel(FlorisModel):
                 max_workers = mp.cpu_count()
             # TODO: test spinning up the worker pool at this point
         elif interface == "pathos":
+            import sys
+            if sys.version_info >= (3, 15):
+                raise RuntimeError(
+                    "The 'pathos' interface is not compatible with Python 3.15 and above."
+                )
+
             import pathos
             if max_workers == -1:
                 max_workers = pathos.helpers.cpu_count()

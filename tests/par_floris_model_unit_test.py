@@ -1,6 +1,7 @@
 
 import copy
 import logging
+import sys
 
 import numpy as np
 import pytest
@@ -16,6 +17,13 @@ from floris.par_floris_model import ParFlorisModel
 DEBUG = False
 VELOCITY_MODEL = "gauss"
 DEFLECTION_MODEL = "gauss"
+
+PATHOS_MESSAGE = "'pathos' interface is not supported for Python versions 3.15 and above."
+
+if sys.version_info >= (3, 15):
+    interfaces_list = ["multiprocessing", "concurrent"]
+else:
+    interfaces_list = ["multiprocessing", "concurrent", "pathos"]
 
 def test_None_interface(sample_inputs_fixture):
     """
@@ -63,6 +71,7 @@ def test_multiprocessing_interface(sample_inputs_fixture):
 
     assert np.allclose(f_turb_powers, pf_turb_powers)
 
+@pytest.mark.skipif(sys.version_info >= (3, 15), reason=PATHOS_MESSAGE)
 def test_pathos_interface(sample_inputs_fixture):
     """
     With interface="pathos", the ParFlorisModel should return the same powers
@@ -398,7 +407,7 @@ def test_sample_flow_at_points(sample_inputs_fixture):
 
     ws_base = fmodel.sample_flow_at_points(x_test, y_test, z_test)
 
-    for interface in ["multiprocessing", "pathos", "concurrent"]:
+    for interface in interfaces_list:
         pfmodel = ParFlorisModel(fmodel, max_workers=2, interface=interface)
         ws_test = pfmodel.sample_flow_at_points(x_test, y_test, z_test)
         assert np.allclose(ws_base, ws_test)
@@ -425,7 +434,7 @@ def test_sample_ti_at_points(sample_inputs_fixture):
 
     ti_base = fmodel.sample_ti_at_points(x_test, y_test, z_test)
 
-    for interface in ["multiprocessing", "pathos", "concurrent"]:
+    for interface in interfaces_list:
         pfmodel = ParFlorisModel(fmodel, max_workers=2, interface=interface)
         ti_test = pfmodel.sample_ti_at_points(x_test, y_test, z_test)
         assert np.allclose(ti_base, ti_test)

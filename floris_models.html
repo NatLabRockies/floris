@@ -763,7 +763,8 @@ have an interface that is the same as <code class="docutils literal notranslate"
 <h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">#</a></h3>
 <p>The <code class="docutils literal notranslate"><span class="pre">ParFlorisModel</span></code> class has additional parameters the define the parallelization. These parameters are:</p>
 <p><strong>interface</strong>: The parallelization interface to use. Options are <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">&quot;pathos&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;concurrent&quot;</span></code>, with possible future support for <code class="docutils literal notranslate"><span class="pre">&quot;mpi4py&quot;</span></code></p>
+<code class="docutils literal notranslate"><span class="pre">&quot;pathos&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;concurrent&quot;</span></code>, with possible future support for <code class="docutils literal notranslate"><span class="pre">&quot;mpi4py&quot;</span></code>.
+At the time of writing, the <code class="docutils literal notranslate"><span class="pre">&quot;pathos&quot;</span></code> interface is not compatible with python versions 3.15 and above.</p>
 <p><strong>max_workers</strong>: The maximum number of workers to use. Defaults to -1, which then
 takes the number of CPUs available.</p>
 <p><strong>n_wind_condition_splits</strong>: The number of wind conditions to split the simulation over.

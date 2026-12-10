@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796330772421,
+  "lastUpdate": 1796928310565,
   "repoUrl": "https://github.com/NatLabRockies/floris",
   "entries": {
     "Python Benchmark with pytest-benchmark": [
@@ -6308,6 +6308,72 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.00014590057515340417",
             "extra": "mean: 3.8774544623607965 msec\nrounds: 186"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "39596329+misi9170@users.noreply.github.com",
+            "name": "misi9170",
+            "username": "misi9170"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "80aabb5106ac601a82ae8e9908a604eac146abf5",
+          "message": "Add python 3.15; drop python 3.10 (#1208)\n\n* Python version support update\n\n* Missed this in the previous commit\n\n* Update action versions\n\n* Update lower limit for python publish\n\n* Remove pathos option for python 3.15 and up",
+          "timestamp": "2026-12-10T11:14:50-07:00",
+          "tree_id": "70d57f551092ad0ad3a972bfa689040db14e5c0b",
+          "url": "https://github.com/NatLabRockies/floris/commit/80aabb5106ac601a82ae8e9908a604eac146abf5"
+        },
+        "date": 1796928307979,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/bench.py::test_timing_small_farm_set",
+            "value": 59.345517111904115,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00023099922948955438",
+            "extra": "mean: 16.850472431040796 msec\nrounds: 58"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_small_farm_run",
+            "value": 81.6329770941072,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00041784368471921106",
+            "extra": "mean: 12.24995137500855 msec\nrounds: 40"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_large_farm_set",
+            "value": 37.09498724640231,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0006440599824023491",
+            "extra": "mean: 26.957820294088005 msec\nrounds: 34"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_large_farm_run",
+            "value": 0.4182315050062341,
+            "unit": "iter/sec",
+            "range": "stddev: 0.005298593378216202",
+            "extra": "mean: 2.3910202556000515 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_het_set",
+            "value": 52.49389642326486,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00022844765312577376",
+            "extra": "mean: 19.049833754706924 msec\nrounds: 53"
+          },
+          {
+            "name": "benchmarks/bench.py::test_timing_het_run",
+            "value": 182.77391973918023,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00008160889473745282",
+            "extra": "mean: 5.471240105957172 msec\nrounds: 151"
           }
         ]
       }

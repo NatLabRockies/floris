@@ -584,39 +584,34 @@ class Turbine(BaseClass):
     def __post_init__(self) -> None:
         self._initialize_tilt_interpolation()
 
-        bypass_numeric_converter = False
         if self.multi_dimensional_cp_ct:
             self._initialize_multidim_power_thrust_table()
-            bypass_numeric_converter = True
 
         # Check for whether a cp_ct_data_file is specified, and load it if so.
         if "controller_dependent_turbine_parameters" in self.power_thrust_table:
             floris_root = Path(__file__).resolve().parents[2]
-            file_path = (
-                floris_root / "turbine_library" /
-                self.power_thrust_table["controller_dependent_turbine_parameters"]
-                                       ["cp_ct_data_file"]
-            )
+            data_file = self.power_thrust_table["controller_dependent_turbine_parameters"]\
+                ["cp_ct_data_file"]
+            file_path = floris_root / "turbine_library" / data_file
             npz_data = dict(np.load(file_path))
             self.power_thrust_table["controller_dependent_turbine_parameters"]["cp_ct_data"] = {
                 k: v.tolist() for k, v in npz_data.items()
             }
-            bypass_numeric_converter = True
+            # Drop file name now that we have the data loaded; power_thrust_table should only
+            # contain actual data.
+            self.power_thrust_table["controller_dependent_turbine_parameters"].pop(
+                "cp_ct_data_file"
+            )
 
         # Raise warning if "demo" in the cp_ct data file name
-        if (
-            self.operation_model in ["controller-dependent"]
-            and "demo" in self.power_thrust_table["controller_dependent_turbine_parameters"]
-                                                 ["cp_ct_data_file"]
-        ):
+        if self.operation_model in ["controller-dependent"] and "demo" in data_file:
             self.logger.warning(
                 "Cp/Ct data provided with FLORIS is for demonstration purposes only,"
                 " and may not accurately reflect the actual Cp/Ct surfaces of reference wind"
                 " turbines."
             )
 
-        if not bypass_numeric_converter:
-            self.power_thrust_table = floris_numeric_dict_converter(self.power_thrust_table)
+        self.power_thrust_table = floris_numeric_dict_converter(self.power_thrust_table)
 
     def _initialize_power_thrust_functions(self) -> None:
         turbine_function_model = TURBINE_MODEL_MAP["operation_model"][self.operation_model]

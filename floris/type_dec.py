@@ -29,11 +29,29 @@ NDArrayStr = npt.NDArray[np.str_]
 
 ### Custom callables for attrs objects and functions
 
+def is_float_str(value: str) -> bool:
+  """
+  Check whether the given string can be converted to a float.
+
+  Args:
+      value (str): The string to check.
+
+  Returns:
+      bool: True if the string can be converted to a float, False otherwise.
+  """
+  try:
+    float(value)
+    return True
+  except (ValueError, TypeError):
+    return False
+
 def floris_array_converter(data: Iterable) -> np.ndarray:
     """
     For a given iterable, convert the data to a numpy array and cast to `floris_float_type`.
     If the input is a scalar, np.array() creates a 0-dimensional array, and this is not supported
     in FLORIS so this function raises an error.
+
+    Allows passthrough of strings and lists of strings, to support multidimensional turbines.
 
     Args:
         data (Iterable): The input data to be converted to a Numpy array.
@@ -60,8 +78,8 @@ def floris_numeric_dict_converter(data: dict) -> dict:
     """
     For the given dictionary, convert all the values to a numeric type. If a value is a scalar, it
     will be converted to a float. If a value is an iterable, it will be converted to a Numpy
-    array and cast to `floris_float_type`. If a value is not a numeric type, a TypeError will be
-    raised.
+    array and cast to `floris_float_type`. If a value is a dictionary, it is converted recursively
+    using the same rules. If a value is not a numeric type, a TypeError will be raised.
 
     Args:
         data (dict): Dictionary of data to be converted to a numeric type.
@@ -71,12 +89,19 @@ def floris_numeric_dict_converter(data: dict) -> dict:
     """
     converted_dict = copy.deepcopy(data)  # deepcopy -> data is a container and passed by reference
     for k, v in data.items():
+        if isinstance(v, dict):
+            converted_dict[k] = floris_numeric_dict_converter(v)
+            continue
         try:
             iter(v)
         except TypeError:
             # Not iterable so try to cast to float
             converted_dict[k] = float(v)
         else:
+            # Check if string (used for multidim conditions)
+            if all(isinstance(vv, str) and not is_float_str(vv) for vv in v):
+                converted_dict[k] = v
+                continue
             # Iterable so convert to Numpy array
             converted_dict[k] = floris_array_converter(v)
     return converted_dict

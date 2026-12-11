@@ -1,4 +1,5 @@
 
+import copy
 from pathlib import Path
 from typing import List
 
@@ -9,6 +10,7 @@ from attrs import define, field
 from floris.type_dec import (
     convert_to_path,
     floris_array_converter,
+    floris_float_type,
     floris_numeric_dict_converter,
     FromDictMixin,
     iter_validator,
@@ -150,15 +152,88 @@ def test_numeric_dict_converter():
     np.testing.assert_allclose(numeric_dict["array_int"], [1, 2, 3])
     np.testing.assert_allclose(numeric_dict["array_float"], [1.0, 2.0, 3.0])
 
-    test_dict = {"scalar_fail": "a"}
+    # Allows strings that can't be converted to floats to pass through.
+    test_dict = {"scalar_passthrough": "a"}
+    result = floris_numeric_dict_converter(test_dict)
+    assert result["scalar_passthrough"] == "a"
+    test_dict = {"list_passthrough": ["a", "b"]}
+    result = floris_numeric_dict_converter(test_dict)
+    assert result["list_passthrough"] == ["a", "b"]
+    test_dict = {"array_passthrough": np.array(["a", "b"])}
+    result = floris_numeric_dict_converter(test_dict)
+    assert np.array_equal(result["array_passthrough"], np.array(["a", "b"]))
+
+    # Does not allow non-numeric, non-string objects through.
+    test_dict = {"scalar_fail": object()}
     with pytest.raises(TypeError):
         floris_numeric_dict_converter(test_dict)
-    test_dict = {"list_fail": ["a", "2", "3"]}
+    test_dict = {"list_fail": ["1", object(), "3"]}
     with pytest.raises(TypeError):
         floris_numeric_dict_converter(test_dict)
-    test_dict = {"array_fail": np.array(["a", "2", "3"])}
+
+    # Allows mixed numeric strings, floats
+    test_dict = {"array_passthrough_mixed": np.array(["1", 2, "3"])}
+    result = floris_numeric_dict_converter(test_dict)
+    np.testing.assert_allclose(result["array_passthrough_mixed"], [1, 2, 3])
+
+def test_numeric_dict_converter_nested():
+    """
+    Nested dictionaries are converted recursively, at any depth, with the same rules as the
+    top level: scalars become floats, iterables become Numpy arrays of `floris_float_type`.
+    """
+    test_dict = {
+        "scalar_int": 1,
+        "nested": {
+            "scalar_string": "2",
+            "list_int": [1, 2, 3],
+            "deeper": {
+                "scalar_int": 4,
+                "list_string": ["1", "2"],
+                "array_float": np.array([1.5, 2.5]),
+                "deepest": {"scalar_float": 5.0, "list_float": [0.5, 1.5]},
+            },
+        },
+    }
+    original = copy.deepcopy(test_dict)
+    numeric_dict = floris_numeric_dict_converter(test_dict)
+
+    assert isinstance(numeric_dict["scalar_int"], float)
+    assert isinstance(numeric_dict["nested"], dict)
+    assert numeric_dict["nested"]["scalar_string"] == 2
+    assert isinstance(numeric_dict["nested"]["list_int"], np.ndarray)
+    assert numeric_dict["nested"]["list_int"].dtype == floris_float_type
+    np.testing.assert_allclose(numeric_dict["nested"]["list_int"], [1, 2, 3])
+
+    deeper = numeric_dict["nested"]["deeper"]
+    assert isinstance(deeper["scalar_int"], float)
+    assert deeper["list_string"].dtype == floris_float_type
+    np.testing.assert_allclose(deeper["list_string"], [1, 2])
+    assert deeper["array_float"].dtype == floris_float_type
+
+    deepest = deeper["deepest"]
+    assert isinstance(deepest["scalar_float"], float)
+    assert deepest["list_float"].dtype == floris_float_type
+    np.testing.assert_allclose(deepest["list_float"], [0.5, 1.5])
+
+    # The input is not modified
+    assert test_dict["nested"]["list_int"] == original["nested"]["list_int"]
+    assert isinstance(test_dict["nested"]["list_int"], list)
+
+    # Non-numeric string values at any depth pass through
+    result = floris_numeric_dict_converter({"nested": {"scalar_pass": "a"}})
+    assert result["nested"]["scalar_pass"] == "a"
+    result = floris_numeric_dict_converter({"nested": {"deeper": {"list_pass": ["a", "b"]}}})
+    assert result["nested"]["deeper"]["list_pass"] == ["a", "b"]
+    result = floris_numeric_dict_converter({"nested": {"deeper": {"array_pass": np.array(["a"])}}})
+    assert isinstance(result["nested"]["deeper"]["array_pass"][0], str)
+
+    # Non-numeric, non-string values at any depth raise a TypeError
     with pytest.raises(TypeError):
-        floris_numeric_dict_converter(test_dict)
+        floris_numeric_dict_converter({"nested": {"not_numeric": object()}})
+    with pytest.raises(TypeError):
+        floris_numeric_dict_converter({"nested": {"deeper": {"list_fail": [object(), "2"]}}})
+    with pytest.raises(TypeError):
+        floris_numeric_dict_converter({"nested": {"deeper": {"array_fail": np.array([object()])}}})
 
 def test_convert_to_path():
     str_input = Path(__file__)

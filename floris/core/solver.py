@@ -6,7 +6,6 @@ from floris.core import (
     axial_induction,
     Farm,
     FlowField,
-    FlowFieldGrid,
     FlowFieldPlanarGrid,
     PointsGrid,
     thrust_coefficient,
@@ -66,6 +65,13 @@ def sequential_solver(
     # Expand input turbulence intensity to 4d for (n_turbines, grid, grid)
     turbine_turbulence_intensity = flow_field.turbulence_intensities[:, None, None, None]
     turbine_turbulence_intensity = np.repeat(turbine_turbulence_intensity, farm.n_turbines, axis=1)
+    if model_manager.enable_turbine_turbulence_grid:
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=2
+        )
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=3
+        )
 
     # Ambient turbulent intensity should be a copy of n_findex-long turbulence_intensity
     # with dimensions expanded for (n_turbines, grid, grid)
@@ -189,6 +195,7 @@ def sequential_solver(
                 flow_field.w_sorted[:, i:i+1],
                 v_wake[:, i:i+1],
                 w_wake[:, i:i+1],
+                model_manager.enable_turbine_turbulence_grid,
             )
             gch_gain = 2
             turbine_turbulence_intensity[:, i:i+1] = turbulence_intensity_i + gch_gain * I_mixing
@@ -248,6 +255,12 @@ def sequential_solver(
         flow_field.w_sorted += w_wake
 
     flow_field.turbulence_intensity_field_sorted = turbine_turbulence_intensity
+    if model_manager.enable_turbine_turbulence_grid:
+        # An approximate method to account for scaling of turbulence intensity with
+        # the local flow velocity. Unvalidated method used for informing surrogate models.
+        flow_field.turbulence_wake_mixing_sorted = (
+            turbine_turbulence_intensity * flow_field.u_initial_sorted / flow_field.u_sorted
+        )
     flow_field.turbulence_intensity_field_sorted_avg = np.mean(
         turbine_turbulence_intensity,
         axis=(2,3),
@@ -258,7 +271,7 @@ def sequential_solver(
 def full_flow_sequential_solver(
     farm: Farm,
     flow_field: FlowField,
-    flow_field_grid: FlowFieldGrid | FlowFieldPlanarGrid | PointsGrid,
+    flow_field_grid: FlowFieldPlanarGrid | PointsGrid,
     model_manager: WakeModelManager
 ) -> None:
 
@@ -495,6 +508,13 @@ def cc_solver(
     # Set up turbulence arrays
     turbine_turbulence_intensity = flow_field.turbulence_intensities[:, None, None, None]
     turbine_turbulence_intensity = np.repeat(turbine_turbulence_intensity, farm.n_turbines, axis=1)
+    if model_manager.enable_turbine_turbulence_grid:
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=2
+        )
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=3
+        )
 
     # Ambient turbulent intensity should be a copy of n_findex-long turbulence_intensities
     # with extra dimension to reach 4d
@@ -658,6 +678,7 @@ def cc_solver(
                 flow_field.w_sorted[:, i:i+1],
                 v_wake[:, i:i+1],
                 w_wake[:, i:i+1],
+                model_manager.enable_turbine_turbulence_grid,
             )
             gch_gain = 1.0
             turbine_turbulence_intensity[:, i:i+1] = turbulence_intensity_i + gch_gain * I_mixing
@@ -712,6 +733,12 @@ def cc_solver(
     flow_field.u_sorted = turb_inflow_field
 
     flow_field.turbulence_intensity_field_sorted = turbine_turbulence_intensity
+    if model_manager.enable_turbine_turbulence_grid:
+        # An approximate method to account for scaling of turbulence intensity with
+        # the local flow velocity. Unvalidated method used for informing surrogate models.
+        flow_field.turbulence_wake_mixing_sorted = (
+            turbine_turbulence_intensity * flow_field.u_initial_sorted / flow_field.u_sorted
+        )
     flow_field.turbulence_intensity_field_sorted_avg = np.mean(
         turbine_turbulence_intensity,
         axis=(2,3),
@@ -722,7 +749,7 @@ def cc_solver(
 def full_flow_cc_solver(
     farm: Farm,
     flow_field: FlowField,
-    flow_field_grid: FlowFieldGrid | FlowFieldPlanarGrid | PointsGrid,
+    flow_field_grid: FlowFieldPlanarGrid | PointsGrid,
     model_manager: WakeModelManager,
 ) -> None:
     # Get the flow quantities and turbine performance
@@ -967,6 +994,13 @@ def turbopark_solver(
     # Set up turbulence arrays
     turbine_turbulence_intensity = flow_field.turbulence_intensities[:, None, None, None]
     turbine_turbulence_intensity = np.repeat(turbine_turbulence_intensity, farm.n_turbines, axis=1)
+    if model_manager.enable_turbine_turbulence_grid:
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=2
+        )
+        turbine_turbulence_intensity = np.repeat(
+            turbine_turbulence_intensity, grid.grid_resolution, axis=3
+        )
 
     # Ambient turbulent intensity should be a copy of n_findex-long turbulence_intensities
     # with extra dimension to reach 4d
@@ -1170,6 +1204,12 @@ def turbopark_solver(
         flow_field.w_sorted += w_wake
 
     flow_field.turbulence_intensity_field_sorted = turbine_turbulence_intensity
+    if model_manager.enable_turbine_turbulence_grid:
+        # An approximate method to account for scaling of turbulence intensity with
+        # the local flow velocity. Unvalidated method used for informing surrogate models.
+        flow_field.turbulence_wake_mixing_sorted = (
+            turbine_turbulence_intensity * flow_field.u_initial_sorted / flow_field.u_sorted
+        )
     flow_field.turbulence_intensity_field_sorted_avg = np.mean(
         turbine_turbulence_intensity,
         axis=(2, 3),
@@ -1180,7 +1220,7 @@ def turbopark_solver(
 def full_flow_turbopark_solver(
     farm: Farm,
     flow_field: FlowField,
-    flow_field_grid: FlowFieldGrid,
+    flow_field_grid: FlowFieldPlanarGrid | PointsGrid,
     model_manager: WakeModelManager
 ) -> None:
     raise NotImplementedError("Plotting for the TurbOPark model is not currently implemented.")
@@ -1402,13 +1442,20 @@ def empirical_gauss_solver(
         flow_field.v_sorted += v_wake
         flow_field.w_sorted += w_wake
 
+    if model_manager.enable_turbine_turbulence_grid:
+        # An approximate method to account for scaling of turbulence intensity with
+        # the local flow velocity. Unvalidated method used for informing surrogate models.
+        flow_field.turbulence_wake_mixing_sorted = (
+            np.nan * flow_field.u_initial_sorted / flow_field.u_sorted
+        )
+
     return mixing_factor
 
 
 def full_flow_empirical_gauss_solver(
     farm: Farm,
     flow_field: FlowField,
-    flow_field_grid: FlowFieldGrid,
+    flow_field_grid: FlowFieldPlanarGrid | PointsGrid,
     model_manager: WakeModelManager
 ) -> None:
 

@@ -1,6 +1,7 @@
 
 import copy
 import logging
+import sys
 
 import numpy as np
 import pytest
@@ -16,6 +17,13 @@ from floris.par_floris_model import ParFlorisModel
 DEBUG = False
 VELOCITY_MODEL = "gauss"
 DEFLECTION_MODEL = "gauss"
+
+PATHOS_MESSAGE = "'pathos' interface is not supported for Python versions 3.15 and above."
+
+if sys.version_info >= (3, 15):
+    interfaces_list = ["multiprocessing", "concurrent"]
+else:
+    interfaces_list = ["multiprocessing", "concurrent", "pathos"]
 
 def test_None_interface(sample_inputs_fixture):
     """
@@ -63,6 +71,7 @@ def test_multiprocessing_interface(sample_inputs_fixture):
 
     assert np.allclose(f_turb_powers, pf_turb_powers)
 
+@pytest.mark.skipif(sys.version_info >= (3, 15), reason=PATHOS_MESSAGE)
 def test_pathos_interface(sample_inputs_fixture):
     """
     With interface="pathos", the ParFlorisModel should return the same powers
@@ -262,6 +271,39 @@ def test_wind_data_objects(sample_inputs_fixture):
     assert powers_fmodel_ts.shape == powers_pfmodel_ts.shape
     assert np.allclose(powers_fmodel_ts, powers_pfmodel_ts)
 
+def test_control_setpoints_with_zero_frequency_bins(sample_inputs_fixture):
+    """
+    Check that the ParFlorisModel accepts yaw angles with one row per wind rose bin when some
+    bins have zero frequency (#963).
+    """
+    sample_inputs_fixture.core["wake"]["model_strings"]["velocity_model"] = VELOCITY_MODEL
+    sample_inputs_fixture.core["wake"]["model_strings"]["deflection_model"] = DEFLECTION_MODEL
+
+    fmodel = FlorisModel(sample_inputs_fixture.core)
+    pfmodel = ParFlorisModel(sample_inputs_fixture.core, max_workers=2)
+
+    freq_table = np.ones((2, 3))
+    freq_table[0, 1] = 0.0
+    wind_rose = WindRose(
+        wind_directions=np.array([270.0, 280.0]),
+        wind_speeds=np.array([8.0, 10.0, 12.0]),
+        ti_table=0.06,
+        freq_table=freq_table / freq_table.sum(),
+    )
+    n_turbines = len(fmodel.layout_x)
+    yaw_angles = np.linspace(-20.0, 20.0, 6 * n_turbines).reshape(6, n_turbines)
+
+    # The FlorisModel gets the yaw angles of the computed bins only
+    fmodel.set(wind_data=wind_rose, yaw_angles=yaw_angles[freq_table.flatten() > 0.0])
+    pfmodel.set(wind_data=wind_rose, yaw_angles=yaw_angles)
+
+    fmodel.run()
+    pfmodel.run()
+
+    assert np.allclose(
+        fmodel.get_turbine_powers(), pfmodel.get_turbine_powers(), equal_nan=True
+    )
+
 def test_control_setpoints(sample_inputs_fixture):
     """
     Check that the ParFlorisModel is compatible with control set points.
@@ -365,7 +407,7 @@ def test_sample_flow_at_points(sample_inputs_fixture):
 
     ws_base = fmodel.sample_flow_at_points(x_test, y_test, z_test)
 
-    for interface in ["multiprocessing", "pathos", "concurrent"]:
+    for interface in interfaces_list:
         pfmodel = ParFlorisModel(fmodel, max_workers=2, interface=interface)
         ws_test = pfmodel.sample_flow_at_points(x_test, y_test, z_test)
         assert np.allclose(ws_base, ws_test)
@@ -392,7 +434,7 @@ def test_sample_ti_at_points(sample_inputs_fixture):
 
     ti_base = fmodel.sample_ti_at_points(x_test, y_test, z_test)
 
-    for interface in ["multiprocessing", "pathos", "concurrent"]:
+    for interface in interfaces_list:
         pfmodel = ParFlorisModel(fmodel, max_workers=2, interface=interface)
         ti_test = pfmodel.sample_ti_at_points(x_test, y_test, z_test)
         assert np.allclose(ti_base, ti_test)

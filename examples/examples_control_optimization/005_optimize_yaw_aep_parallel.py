@@ -39,7 +39,7 @@ if __name__ == "__main__":
         "../inputs/gch.yaml",
         max_workers=max_workers,
         n_wind_condition_splits=max_workers,
-        interface="pathos",
+        interface="multiprocessing",
         print_timings=True,
     )
 

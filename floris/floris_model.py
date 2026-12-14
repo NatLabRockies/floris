@@ -319,7 +319,30 @@ class FlorisModel(LoggingManager):
                 Turbine power setpoints. Defaults to None.
             disable_turbines (NDArrayBool | list[bool] | None, optional): Boolean array on whether
                 to disable turbines. Defaults to None.
+
+        If a wind rose (WindRose or WindTIRose) is present on self that contains zero-frequency bins
+        (which are not computed unless compute_zero_freq_occurrence is True), the operation inputs
+        may also be given with one row per bin of the rose (e.g. len(wind_rose.wd_flat) rows).
+        The rows of the zero-frequency bins are then dropped. It is left to the user to check that
+        the remaining rows correspond correctly to the flattened wind rose data.
         """
+
+        # Apply zero-frequency matching if needed
+        operation_inputs = self._match_operation_to_findex(
+                yaw_angles=yaw_angles,
+                power_setpoints=power_setpoints,
+                awc_modes=awc_modes,
+                awc_amplitudes=awc_amplitudes,
+                awc_frequencies=awc_frequencies,
+                disable_turbines=disable_turbines,
+            )
+        yaw_angles = operation_inputs["yaw_angles"]
+        power_setpoints = operation_inputs["power_setpoints"]
+        awc_modes = operation_inputs["awc_modes"]
+        awc_amplitudes = operation_inputs["awc_amplitudes"]
+        awc_frequencies = operation_inputs["awc_frequencies"]
+        disable_turbines = operation_inputs["disable_turbines"]
+
         # Add operating conditions to the floris object
         if yaw_angles is not None:
             if np.array(yaw_angles).shape[1] != self.core.farm.n_turbines:
@@ -457,6 +480,12 @@ class FlorisModel(LoggingManager):
             disable_turbines (NDArrayBool | list[bool] | None, optional): NDArray with dimensions
                 n_findex x n_turbines. True values indicate the turbine is disabled at that findex
                 and the power setpoint at that position is set to 0. Defaults to None.
+
+        If the wind data is a WindRose or WindTIRose with zero-frequency bins (which are not
+        computed unless compute_zero_freq_occurrence is True), the operation inputs may also be
+        given with one row per bin of the rose (e.g. len(wind_rose.wd_flat) rows). The rows of the
+        zero-frequency bins are then dropped. It is left to the user to check that the remaining
+        rows correspond correctly to the flattened wind rose data.
         """
         # Initialize a new Floris object after saving the setpoints
         _yaw_angles = self.core.farm.yaw_angles
@@ -504,6 +533,33 @@ class FlorisModel(LoggingManager):
             awc_frequencies=awc_frequencies,
             disable_turbines=disable_turbines,
         )
+
+    def _match_operation_to_findex(self, **operation_inputs) -> dict:
+        """
+        Drop the rows of the operation inputs that belong to wind rose bins which are not
+        computed.
+
+        WindRose and WindTIRose skip bins with zero frequency (unless
+        compute_zero_freq_occurrence is True), so n_findex can be smaller than the number of
+        bins in the rose. Any input whose first dimension equals the number of bins is reduced
+        with the same non_zero_freq_mask that is applied to the wind conditions. Inputs that are
+        None or already sized n_findex are returned unchanged.
+
+        Args:
+            **operation_inputs: Operation inputs, keyed by their set_operation() argument name.
+
+        Returns:
+            dict: The operation inputs, with rose-sized inputs reduced to n_findex.
+        """
+        mask = getattr(self.wind_data, "non_zero_freq_mask", None)
+        if mask is None or np.all(mask):
+            return operation_inputs
+
+        mask = np.asarray(mask, dtype=bool)
+        return {
+            k: np.asarray(v)[mask] if np.ndim(v) > 0 and len(v) == len(mask) else v
+            for k, v in operation_inputs.items()
+        }
 
     def reset_operation(self):
         """
@@ -576,6 +632,50 @@ class FlorisModel(LoggingManager):
         return turbine_powers
 
 
+    def as_rose(self, values: NDArrayFloat) -> NDArrayFloat:
+        """Expand the wind-condition axis of an array to match the model's wind rose.
+
+        For WindRose and WindRoseWRG, the new axes are wind direction and wind speed.
+        WindTIRose adds turbulence intensity as the third axis. Bins skipped by the solver
+        are filled with NaN. For other wind data inputs, the input array is returned directly.
+
+        For example, use ``fmodel.as_rose(fmodel.get_turbine_thrust_coefficients())``
+        after running the model to align thrust coefficients with turbine powers.
+
+        Args:
+            values: Array with one row per computed wind condition in FLORIS order.
+                Any trailing dimensions, such as the turbine axis, are preserved.
+
+        Returns:
+            Array with the wind rose axes replacing the first axis of ``values``.
+
+        Raises:
+            ValueError: If the input lacks a wind-condition axis or its length does not
+                match the number of computed wind conditions for the wind rose.
+        """
+        if isinstance(self.wind_data, (WindRose, WindRoseWRG)):
+            rose_shape = (len(self.wind_data.wind_directions), len(self.wind_data.wind_speeds))
+        elif type(self.wind_data) is WindTIRose:
+            rose_shape = (
+                len(self.wind_data.wind_directions),
+                len(self.wind_data.wind_speeds),
+                len(self.wind_data.turbulence_intensities),
+            )
+        else:
+            return values
+
+        computed = self.wind_data.non_zero_freq_mask
+        n_conditions = np.count_nonzero(computed)
+        if values.ndim == 0 or values.shape[0] != n_conditions:
+            raise ValueError(
+                f"Expected {n_conditions} wind conditions on axis 0, got shape {values.shape}."
+            )
+
+        trailing_shape = values.shape[1:]
+        rose_values = np.full((len(computed), *trailing_shape), np.nan)
+        rose_values[computed] = values
+        return rose_values.reshape((*rose_shape, *trailing_shape))
+
     def get_turbine_powers(self):
         """
         Calculates the power at each turbine in the wind farm.
@@ -583,34 +683,7 @@ class FlorisModel(LoggingManager):
         Returns:
             NDArrayFloat: Powers at each turbine.
         """
-        turbine_powers = self._get_turbine_powers()
-
-        if self.wind_data is not None:
-            if isinstance(self.wind_data, (WindRose, WindRoseWRG)):
-                turbine_powers_rose = np.full(
-                    (len(self.wind_data.wd_flat), self.core.farm.n_turbines),
-                    np.nan
-                )
-                turbine_powers_rose[self.wind_data.non_zero_freq_mask, :] = turbine_powers
-                turbine_powers = turbine_powers_rose.reshape(
-                    len(self.wind_data.wind_directions),
-                    len(self.wind_data.wind_speeds),
-                    self.core.farm.n_turbines
-                )
-            elif type(self.wind_data) is WindTIRose:
-                turbine_powers_rose = np.full(
-                    (len(self.wind_data.wd_flat), self.core.farm.n_turbines),
-                    np.nan
-                )
-                turbine_powers_rose[self.wind_data.non_zero_freq_mask, :] = turbine_powers
-                turbine_powers = turbine_powers_rose.reshape(
-                    len(self.wind_data.wind_directions),
-                    len(self.wind_data.wind_speeds),
-                    len(self.wind_data.turbulence_intensities),
-                    self.core.farm.n_turbines
-                )
-
-        return turbine_powers
+        return self.as_rose(self._get_turbine_powers())
 
     def get_expected_turbine_powers(self, freq=None):
         """
@@ -762,25 +835,7 @@ class FlorisModel(LoggingManager):
             float: Sum of wind turbine powers in W.
         """
         farm_power = self._get_farm_power(turbine_weights, use_turbulence_correction)
-
-        if self.wind_data is not None:
-            if isinstance(self.wind_data, (WindRose, WindRoseWRG)):
-                farm_power_rose = np.full(len(self.wind_data.wd_flat), np.nan)
-                farm_power_rose[self.wind_data.non_zero_freq_mask] = farm_power
-                farm_power = farm_power_rose.reshape(
-                    len(self.wind_data.wind_directions),
-                    len(self.wind_data.wind_speeds)
-                )
-            elif type(self.wind_data) is WindTIRose:
-                farm_power_rose = np.full(len(self.wind_data.wd_flat), np.nan)
-                farm_power_rose[self.wind_data.non_zero_freq_mask] = farm_power
-                farm_power = farm_power_rose.reshape(
-                    len(self.wind_data.wind_directions),
-                    len(self.wind_data.wind_speeds),
-                    len(self.wind_data.turbulence_intensities)
-                )
-
-        return farm_power
+        return self.as_rose(farm_power)
 
     def get_expected_farm_power(
             self,
@@ -1020,7 +1075,14 @@ class FlorisModel(LoggingManager):
             turbine_weights=turbine_weights
         ) * hours_per_year
 
-    def get_turbine_ais(self) -> NDArrayFloat:
+    def get_turbine_ais(self, return_as_rose: bool = False) -> NDArrayFloat:
+        """Return the axial induction factors for each wind condition and turbine.
+
+        Args:
+            return_as_rose: For wind rose inputs, expand the wind-condition axis
+                with :meth:`as_rose` to match the shape of turbine powers. By default,
+                return one row per computed wind condition.
+        """
         turbine_ais = axial_induction(
             velocities=self.core.flow_field.u,
             turbulence_intensities=self.core.flow_field.turbulence_intensity_field[:,:,None,None],
@@ -1039,9 +1101,18 @@ class FlorisModel(LoggingManager):
             cubature_weights=self.core.grid.cubature_weights,
             multidim_condition=self.core.flow_field.multidim_conditions,
         )
+        if return_as_rose:
+            return self.as_rose(turbine_ais)
         return turbine_ais
 
-    def get_turbine_thrust_coefficients(self) -> NDArrayFloat:
+    def get_turbine_thrust_coefficients(self, return_as_rose: bool = False) -> NDArrayFloat:
+        """Return the thrust coefficients for each wind condition and turbine.
+
+        Args:
+            return_as_rose: For wind rose inputs, expand the wind-condition axis
+                with :meth:`as_rose` to match the shape of turbine powers. By default,
+                return one row per computed wind condition.
+        """
         turbine_thrust_coefficients = thrust_coefficient(
             velocities=self.core.flow_field.u,
             turbulence_intensities=self.core.flow_field.turbulence_intensity_field[:,:,None,None],
@@ -1060,10 +1131,36 @@ class FlorisModel(LoggingManager):
             cubature_weights=self.core.grid.cubature_weights,
             multidim_condition=self.core.flow_field.multidim_conditions,
         )
+        if return_as_rose:
+            return self.as_rose(turbine_thrust_coefficients)
         return turbine_thrust_coefficients
 
     def get_turbine_TIs(self) -> NDArrayFloat:
         return self.core.flow_field.turbulence_intensity_field
+
+    def get_turbine_grid_TIs(self) -> NDArrayFloat:
+        if not self.core.wake.enable_turbine_turbulence_grid:
+            raise ValueError(
+                "Grid TI quantities are only available if FLORIS "
+                "is run with enable_turbine_turbulence_grid = True."
+            )
+        return self.core.flow_field.get_turbine_grid_TIs(self.core.grid.unsorted_indices)
+
+    def get_turbine_sector_average_wind_speed(self) -> NDArrayFloat:
+        if not self.core.wake.enable_turbine_turbulence_grid:
+            raise ValueError(
+                "Sector-averaged quantities are only available if FLORIS "
+                "is run with enable_turbine_turbulence_grid = True."
+            )
+        return self.core.flow_field.get_sector_averaged_turbine_wind_speeds()
+
+    def get_turbine_sector_average_TI(self) -> NDArrayFloat:
+        if not self.core.wake.enable_turbine_turbulence_grid:
+            raise ValueError(
+                "Sector-averaged quantities are only available if FLORIS "
+                "is run with enable_turbine_turbulence_grid = True."
+            )
+        return self.core.flow_field.get_sector_averaged_turbine_TIs(self.core.grid.unsorted_indices)
 
 
     ### Methods for sampling and visualization

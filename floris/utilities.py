@@ -117,11 +117,11 @@ def check_and_identify_step_size(wind_directions):
 
     # If len(window_directions) == 3 make some checks
     elif len(wind_directions) == 3:
-        if np.all(steps == steps[0]):
+        if np.allclose(steps, steps[0]):
             return steps[0]
-        elif steps[0] == last_step:
+        elif np.isclose(steps[0], last_step):
             return steps[0]
-        elif steps[1] == last_step:
+        elif np.isclose(steps[1], last_step):
             return steps[1]
         else:
             raise ValueError("wind_directions must be evenly spaced")
@@ -130,20 +130,15 @@ def check_and_identify_step_size(wind_directions):
         if np.allclose(steps, steps[0]):
             return steps[0]
 
-        # If all but one of the steps are the same
-        values, counts = np.unique(steps, return_counts=True)
-
-        # Check for the case where there are more than two different step sizes
-        if len(values) > 2:
-            raise ValueError("wind_directions must be evenly spaced")
-
-        # In the case there are only two step sizes, ensure that one only happens once
-        if np.min(counts) > 1:
+        # If all but one of the steps are the same (within floating point precision), the
+        # different one is the gap of a sector that includes north
+        step_size = np.median(steps)
+        if np.sum(~np.isclose(steps, step_size)) > 1:
             raise ValueError("wind_directions must be evenly spaced")
 
         # If the last step equals the most common step, return the most common step
-        if last_step == values[np.argmax(counts)]:
-            return values[np.argmax(counts)]
+        if np.isclose(last_step, step_size):
+            return step_size
 
         raise ValueError("wind_directions must be evenly spaced")
 
@@ -168,7 +163,7 @@ def make_wind_directions_adjacent(wind_directions: NDArrayFloat) -> NDArrayFloat
 
     # There will be at most one step with a size larger than the step size
     # If there is one, find it
-    if np.any(steps > step_size):
+    if np.any((steps > step_size) & ~np.isclose(steps, step_size)):
         idx = np.argmax(steps)
 
         # Now change wind_directions such that for each direction after that index

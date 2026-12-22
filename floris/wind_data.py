@@ -2426,6 +2426,23 @@ class TimeSeries(WindDataBase):
         wind_directions_wrapped[mask] = wind_directions_wrapped[mask] - 360.0
         return wind_directions_wrapped
 
+    def _wrap_wind_directions_to_edges(self, wind_directions, wd_edges):
+        """
+        Wraps the wind directions into the 360 degree turn that starts at the
+        first edge in `wd_edges`, so that directions near 360 are binned
+        correctly whichever direction the first edge is at.
+
+        Args:
+            wind_directions (NDArrayFloat): NumPy array of wind directions.
+            wd_edges (NDArrayFloat): Wind direction bin edges.
+
+        Returns:
+            NDArrayFloat: Wrapped version of wind directions, in the range
+                [wd_edges[0], wd_edges[0] + 360).
+
+        """
+        return (wind_directions - wd_edges[0]) % 360.0 + wd_edges[0]
+
     def assign_ti_using_wd_ws_function(self, func):
         """
         Use the passed in function to new assign values to turbulence_intensities
@@ -2558,9 +2575,9 @@ class TimeSeries(WindDataBase):
         if wd_edges is not None:
             wd_step = wd_edges[1] - wd_edges[0]
 
-            # use wd_step to produce a wrapped version of wind_directions
-            wind_directions_wrapped = self._wrap_wind_directions_near_360(
-                self.wind_directions, wd_step
+            # use the first edge to produce a wrapped version of wind_directions
+            wind_directions_wrapped = self._wrap_wind_directions_to_edges(
+                self.wind_directions, wd_edges
             )
 
         # Else, determine wd_edges from the step and data
@@ -2710,9 +2727,9 @@ class TimeSeries(WindDataBase):
         if wd_edges is not None:
             wd_step = wd_edges[1] - wd_edges[0]
 
-            # use wd_step to produce a wrapped version of wind_directions
-            wind_directions_wrapped = self._wrap_wind_directions_near_360(
-                self.wind_directions, wd_step
+            # use the first edge to produce a wrapped version of wind_directions
+            wind_directions_wrapped = self._wrap_wind_directions_to_edges(
+                self.wind_directions, wd_edges
             )
 
         # Else, determine wd_edges from the step and data

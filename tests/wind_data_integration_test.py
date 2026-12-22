@@ -772,6 +772,36 @@ def test_time_series_to_WindRose_wrapping():
     np.testing.assert_almost_equal(wind_rose.freq_table[0, 0], wind_rose.freq_table[-1, 0])
 
 
+
+def test_wrap_wind_directions_to_edges():
+    wd_values = np.array([0.0, 180.0, 344.9, 345.0, 359.9, 360.0])
+    time_series = TimeSeries(np.array([0]), np.array([0]), 0.06)
+
+    # Edges starting at 0 keep the directions in [0, 360)
+    wd_wrapped = time_series._wrap_wind_directions_to_edges(wd_values, np.linspace(0.0, 360.0, 13))
+    np.testing.assert_allclose(wd_wrapped, [0.0, 180.0, 344.9, 345.0, 359.9, 0.0])
+
+    # Edges starting at -15 move the directions from 345 up to 360 below zero
+    wd_wrapped = time_series._wrap_wind_directions_to_edges(
+        wd_values, np.linspace(-15.0, 345.0, 13)
+    )
+    np.testing.assert_allclose(wd_wrapped, [0.0, 180.0, 344.9, -15.0, -0.1, 0.0], atol=1e-9)
+
+
+@pytest.mark.parametrize("first_edge", [0.0, -15.0])
+def test_time_series_to_wind_roses_custom_edges_wrapping(first_edge):
+    # A full circle of equally weighted directions should give equal
+    # frequencies in 12 equal sectors, wherever the first edge is
+    time_series = TimeSeries(np.arange(360.0), 8.0, 0.06)
+    wd_edges = np.linspace(first_edge, first_edge + 360.0, 13)
+
+    for wind_rose in (
+        time_series.to_WindRose(wd_edges=wd_edges),
+        time_series.to_WindTIRose(wd_edges=wd_edges),
+    ):
+        np.testing.assert_allclose(wind_rose.wind_directions, wd_edges[:-1] + 15.0)
+        np.testing.assert_allclose(wind_rose.freq_table.ravel(), np.full(12, 1 / 12))
+
 def test_time_series_to_WindRose_with_ti():
     wind_directions = np.array([259.8, 260.2, 260.3, 260.1])
     wind_speeds = np.array([5.0, 5.0, 5.1, 7.2])

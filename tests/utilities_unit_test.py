@@ -128,6 +128,27 @@ def test_check_and_identify_step_size():
         assert step_size == expected_step
 
 
+@pytest.mark.parametrize("step", [0.1, 0.2, 0.4, 0.6, 1.2, 2.4])
+def test_wind_direction_steps_floating_point(step):
+    # Steps that aren't exact in floating point must not be taken as uneven or as a gap
+
+    # Three wind directions
+    assert check_and_identify_step_size(270 + step * np.arange(3)) == pytest.approx(step)
+
+    # A sector that starts at north is already adjacent
+    wind_directions = np.arange(0, 19.5 * step, step)
+    wind_directions_adjacent, sort_indices = make_wind_directions_adjacent(wind_directions)
+    np.testing.assert_array_equal(wind_directions_adjacent, wind_directions)
+    np.testing.assert_array_equal(sort_indices, np.arange(len(wind_directions)))
+
+    # A sector that includes north
+    expected = step * np.arange(-10, 10)
+    wind_directions = np.sort(expected % 360)
+    assert check_and_identify_step_size(wind_directions) == pytest.approx(step)
+    wind_directions_adjacent, _ = make_wind_directions_adjacent(wind_directions)
+    np.testing.assert_allclose(wind_directions_adjacent, expected, atol=1e-10)
+
+
 def test_check_and_identify_step_size_value_error():
     # First set up a matrix of input directions, upsampling steps and expected ouputs
     test_conditions = [

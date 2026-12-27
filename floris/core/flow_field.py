@@ -54,6 +54,8 @@ class FlowField(BaseClass):
     )
     # Will only be initialized (in solvers) if needed
     turbulence_wake_mixing_sorted: NDArrayFloat = field(init=False, factory=lambda: np.array([]))
+    # Spanwise velocity at each turbine excluding the turbine's own contribution (set in solvers)
+    v_inflow_sorted: NDArrayFloat = field(init=False, factory=lambda: np.array([]))
 
     @turbulence_intensities.validator
     def turbulence_intensities_validator(
@@ -228,6 +230,7 @@ class FlowField(BaseClass):
 
         self.u_sorted = self.u_initial_sorted.copy()
         self.v_sorted = self.v_initial_sorted.copy()
+        self.v_inflow_sorted = self.v_initial_sorted.copy()
         self.w_sorted = self.w_initial_sorted.copy()
 
         self.turbulence_intensity_field = self.turbulence_intensities[:, None, None, None]

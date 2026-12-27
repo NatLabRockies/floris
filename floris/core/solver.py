@@ -88,6 +88,8 @@ def sequential_solver(
 
         u_i = flow_field.u_sorted[:, i:i+1]
         v_i = flow_field.v_sorted[:, i:i+1]
+        # Copy, since v_sorted later includes this turbine's own spanwise velocity
+        flow_field.v_inflow_sorted[:, i:i+1] = v_i
 
         ct_i = thrust_coefficient(
             velocities=flow_field.u_sorted,
@@ -336,7 +338,7 @@ def full_flow_sequential_solver(
         z_i = np.mean(turbine_grid.z_sorted[:, i:i+1], axis=(2, 3), keepdims=True)
 
         u_i = turbine_grid_flow_field.u_sorted[:, i:i+1]
-        v_i = turbine_grid_flow_field.v_sorted[:, i:i+1]
+        v_i = turbine_grid_flow_field.v_inflow_sorted[:, i:i+1]
 
         ct_i = thrust_coefficient(
             velocities=turbine_grid_flow_field.u_sorted,
@@ -592,6 +594,8 @@ def cc_solver(
 
         u_i = turb_inflow_field[:, i:i+1]
         v_i = flow_field.v_sorted[:, i:i+1]
+        # Copy, since v_sorted later includes this turbine's own spanwise velocity
+        flow_field.v_inflow_sorted[:, i:i+1] = v_i
 
         axial_induction_i = axial_induction(
             velocities=flow_field.u_sorted,
@@ -816,7 +820,7 @@ def full_flow_cc_solver(
         z_i = np.mean(turbine_grid.z_sorted[:, i:i+1], axis=(2, 3), keepdims=True)
 
         u_i = turbine_grid_flow_field.u_sorted[:, i:i+1]
-        v_i = turbine_grid_flow_field.v_sorted[:, i:i+1]
+        v_i = turbine_grid_flow_field.v_inflow_sorted[:, i:i+1]
 
         turb_avg_vels = average_velocity(turbine_grid_flow_field.u_sorted)
         turb_Cts = thrust_coefficient(

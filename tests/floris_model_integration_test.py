@@ -1023,6 +1023,53 @@ def test_sample_flow_at_points():
     u_sampled_2 = fmodel.sample_flow_at_points(x, y, z)
     assert np.all(u_sampled_2 > u_sampled_1)
 
+@pytest.mark.parametrize("velocity_model", ["gauss", "cc"])
+@pytest.mark.parametrize("yaw_angle", [0.0, 20.0])
+def test_sample_flow_at_points_matches_rotor_velocities(velocity_model, yaw_angle):
+    """
+    With secondary steering, the flow sampled at the rotor grid points should match the
+    velocities computed at the turbines by run().
+    """
+    configuration = FlorisModel.get_defaults()
+    configuration["wake"]["model_strings"]["velocity_model"] = velocity_model
+    # The turbine and full flow solvers apply yaw-added recovery slightly differently
+    configuration["wake"]["enable_yaw_added_recovery"] = False
+
+    # The order of the turbines from upstream to downstream differs between the findices.
+    # The most upstream turbine is yawed.
+    fmodel = FlorisModel(configuration)
+    fmodel.set(
+        layout_x=[630.0, 0.0, 1260.0],
+        layout_y=[0.0, 0.0, 0.0],
+        wind_directions=[270.0, 90.0, 275.0],
+        wind_speeds=[8.0, 8.0, 10.0],
+        turbulence_intensities=[0.06, 0.06, 0.08],
+        yaw_angles=[[0.0, yaw_angle, 0.0], [0.0, 0.0, yaw_angle], [0.0, yaw_angle, 0.0]],
+    )
+    fmodel.run()
+
+    grid = fmodel.core.grid
+    u_rotor = fmodel.core.flow_field.u.copy()
+    x, y, z = (
+        np.take_along_axis(coordinates, grid.unsorted_indices, axis=1)
+        for coordinates in (
+            grid.x_sorted_inertial_frame,
+            grid.y_sorted_inertial_frame,
+            grid.z_sorted,
+        )
+    )
+    # Compare at the turbines that are not yawed, since the cc model applies the wake of a yawed
+    # turbine to part of its own rotor plane when sampling the flow.
+    not_yawed = np.array([[True, False, True], [True, True, False], [True, False, True]])
+
+    for findex in range(fmodel.n_findex):
+        u_sampled = fmodel.sample_flow_at_points(
+            x[findex].flatten(), y[findex].flatten(), z[findex].flatten()
+        )[findex].reshape(u_rotor[findex].shape)
+        np.testing.assert_allclose(
+            u_sampled[not_yawed[findex]], u_rotor[findex][not_yawed[findex]]
+        )
+
 def test_sample_ti_at_points():
 
     fmodel = FlorisModel(configuration=YAML_INPUT)

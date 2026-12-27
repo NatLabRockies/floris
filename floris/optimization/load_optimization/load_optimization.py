@@ -481,8 +481,8 @@ def optimize_power_setpoints(
 
     # If initial set point not provided, set to rated (assumed max) power
     if power_setpoint_initial is None:
-        max_power = fmodel.core.farm.turbine_map[0].power_thrust_table["power"].max() * 1000.0
-        power_setpoint_initial = np.tile(max_power, (fmodel.n_findex, 1))
+        max_power = np.max(fmodel.core.farm.turbine_map[0].power_thrust_table["power"]) * 1000.0
+        power_setpoint_initial = np.full((fmodel.n_findex, fmodel.n_turbines), max_power)
 
     # Initialize the test power setpoints
     power_setpoint_test = power_setpoint_initial.copy()
@@ -524,6 +524,8 @@ def optimize_power_setpoints(
                 ambient_lti=ambient_lti,
                 wake_slope=wake_slope,
                 max_dist_D=max_dist_D,
+                exp_ws_std=exp_ws_std,
+                exp_thrust=exp_thrust,
             )
 
             # Get a map of where test_net_revenue is greater than net_revenue

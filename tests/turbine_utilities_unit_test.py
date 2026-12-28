@@ -121,3 +121,23 @@ def test_check_smooth_power_curve():
     assert not check_smooth_power_curve(p4)
     assert check_smooth_power_curve(p5)
     assert not check_smooth_power_curve(p6)
+
+
+def test_build_turbine_dict_integer_thrust():
+
+    # Thrust curve given in whole kN, as integers
+    turbine_data_dict = {
+        "wind_speed": [0, 4, 8, 12],
+        "power": [0, 300, 2000, 5000],
+        "thrust": [0, 120, 380, 450],
+    }
+
+    test_dict = build_cosine_loss_turbine_dict(
+        turbine_data_dict,
+        "test_turbine",
+        rotor_diameter=126.0,
+    )
+
+    # Ct = T / (0.5 * rho * A * U^2), with rho = 1.225 kg/m^3 and A = pi * 126^2 / 4 m^2
+    Ct = [0.0, 0.98203, 0.77744, 0.40918]
+    assert np.allclose(Ct, test_dict["power_thrust_table"]["thrust_coefficient"], atol=1e-5)

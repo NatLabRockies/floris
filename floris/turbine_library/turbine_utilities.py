@@ -129,7 +129,7 @@ def build_cosine_loss_turbine_dict(
            )
 
         validity_mask = (T != 0) | (u != 0)
-        Ct = np.zeros_like(T)
+        Ct = np.zeros_like(T, dtype=float)
 
         Ct[validity_mask] = (T[validity_mask]*1000)/\
                             (0.5*ref_air_density*A*u[validity_mask]**2)

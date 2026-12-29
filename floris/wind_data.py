@@ -2531,6 +2531,24 @@ class TimeSeries(WindDataBase):
 
         self.assign_value_using_wd_ws_function(piecewise_linear_value_func, normalize)
 
+    @staticmethod
+    def _aggregate_wind_bins(df, bins, mean_columns, weighted):
+        if weighted:
+            for column in mean_columns:
+                df[column + "_weighted"] = df[column] * df["freq_val"]
+                df[column + "_weight"] = df["freq_val"].where(df[column].notna())
+
+        statistics = df.groupby(bins, observed=False).agg(["sum", "mean"])
+        statistics.columns = ["_".join(col) for col in statistics.columns]
+        if weighted:
+            for column in mean_columns:
+                weight = statistics[column + "_weight_sum"]
+                mean = statistics[column + "_mean"]
+                statistics[column + "_mean"] = (
+                    statistics[column + "_weighted_sum"] / weight
+                ).where(weight != 0, mean)
+        return statistics
+
     def to_WindRose(self, wd_step=2.0, ws_step=1.0, wd_edges=None, ws_edges=None, bin_weights=None):
         """
         Converts the TimeSeries data to a WindRose.
@@ -2540,9 +2558,8 @@ class TimeSeries(WindDataBase):
             ws_step (float, optional): Step size for wind speed (default is 1.0).
             wd_edges (NDArrayFloat, optional): Custom wind direction edges. Defaults to None.
             ws_edges (NDArrayFloat, optional): Custom wind speed edges. Defaults to None.
-            bin_weights (NDArrayFloat, optional): Bin weights for resampling.  Note these
-                are primarily used by the downsample() method.
-                Defaults to None.
+            bin_weights (NDArrayFloat, optional): Sample weights for bin frequencies and
+                bin averages. Primarily used by downsample(). Defaults to None.
 
         Returns:
             WindRose: A WindRose object based on the TimeSeries data.
@@ -2634,14 +2651,13 @@ class TimeSeries(WindDataBase):
         wd_cat = CategoricalDtype(categories=wd_centers, ordered=True)
         ws_cat = CategoricalDtype(categories=ws_centers, ordered=True)
 
-        df = (
-            df.assign(wd_bin=df["wd_bin"].astype(wd_cat))
-            .assign(ws_bin=df["ws_bin"].astype(ws_cat))
-            .groupby(["wd_bin", "ws_bin"], observed=False)
-            .agg(["sum", "mean"])
+        df = df.assign(wd_bin=df["wd_bin"].astype(wd_cat), ws_bin=df["ws_bin"].astype(ws_cat))
+        mean_columns = ["turbulence_intensities"]
+        if self.values is not None:
+            mean_columns.append("values")
+        df = self._aggregate_wind_bins(
+            df, ["wd_bin", "ws_bin"], mean_columns, bin_weights is not None
         )
-        # Flatten and combine levels using an underscore
-        df.columns = ["_".join(col) for col in df.columns]
 
         # Collect the frequency table and reshape
         freq_table = df["freq_val_sum"].values.copy()
@@ -2690,9 +2706,8 @@ class TimeSeries(WindDataBase):
             ws_edges (NDArrayFloat, optional): Custom wind speed edges. Defaults to None.
             ti_edges (NDArrayFloat, optional): Custom turbulence intensity
                 edges. Defaults to None.
-            bin_weights (NDArrayFloat, optional): Bin weights for resampling.  Note these
-                are primarily used by the downsample() method.
-                Defaults to None.
+            bin_weights (NDArrayFloat, optional): Sample weights for bin frequencies and
+                bin averages. Primarily used by downsample(). Defaults to None.
 
         Returns:
             WindRose: A WindTIRose object based on the TimeSeries data.
@@ -2804,15 +2819,15 @@ class TimeSeries(WindDataBase):
         ws_cat = CategoricalDtype(categories=ws_centers, ordered=True)
         ti_cat = CategoricalDtype(categories=ti_centers, ordered=True)
 
-        df = (
-            df.assign(wd_bin=df["wd_bin"].astype(wd_cat))
-            .assign(ws_bin=df["ws_bin"].astype(ws_cat))
-            .assign(ti_bin=df["ti_bin"].astype(ti_cat))
-            .groupby(["wd_bin", "ws_bin", "ti_bin"], observed=False)
-            .agg(["sum", "mean"])
+        df = df.assign(
+            wd_bin=df["wd_bin"].astype(wd_cat),
+            ws_bin=df["ws_bin"].astype(ws_cat),
+            ti_bin=df["ti_bin"].astype(ti_cat),
         )
-        # Flatten and combine levels using an underscore
-        df.columns = ["_".join(col) for col in df.columns]
+        mean_columns = ["values"] if self.values is not None else []
+        df = self._aggregate_wind_bins(
+            df, ["wd_bin", "ws_bin", "ti_bin"], mean_columns, bin_weights is not None
+        )
 
         # Collect the frequency table and reshape
         freq_table = df["freq_val_sum"].values.copy()

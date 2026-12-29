@@ -1336,3 +1336,25 @@ def test_time_series_multidim():
     for k, v in multidim_conditions_unpacked.items():
         assert k in multidim_conditions_array.keys()
         assert v.shape == (len(wind_directions),)
+
+
+@pytest.mark.parametrize("rose_type", [WindRose, WindTIRose])
+def test_downsample_weights_mean_by_frequency(rose_type):
+    directions = np.array([0, 2, 4, 6])
+    speeds = np.array([8])
+    frequency = np.array([[9], [1], [8], [2]])
+    values = np.array([[40], [100], [50], [90]])
+
+    if rose_type is WindRose:
+        ti = np.array([[0.08], [0.18], [0.09], [0.19]], dtype=np.float32)
+        rose = WindRose(directions, speeds, ti, frequency, values)
+    else:
+        rose = WindTIRose(directions, speeds, np.array([0.08]), frequency[..., None],
+                          values[..., None])
+
+    coarse = rose.downsample(wd_step=5)
+    np.testing.assert_allclose(coarse.wind_directions, [0, 5])
+    np.testing.assert_allclose(coarse.freq_table.ravel(), [0.5, 0.5])
+    np.testing.assert_allclose(coarse.value_table.ravel(), [46, 58])
+    if rose_type is WindRose:
+        np.testing.assert_allclose(coarse.ti_table.ravel(), [0.09, 0.11])

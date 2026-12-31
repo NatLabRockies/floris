@@ -376,7 +376,7 @@ The `prepare_function` allows the model classes to extract any information from 
 The `prepare_function` should return a dictionary that will ultimately be passed to the
 `function`.
 The `function` method is where the actual calculation is performed.
-The API is dependent on the type of model, but generally it requires some indicationg of
+The API is dependent on the type of model, but generally it requires some indication of
 the location of the current turbine in the solve step and some other information about the
 atmospheric conditions and operation of the turbine.
 Note the `*` in the function signature, which is a Python feature that allows
